@@ -18,10 +18,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
@@ -160,7 +162,9 @@ public class ShiftService {
         shift.setEndedAt(shiftEnd);
         shift.setShiftType(normalizeShiftType(dto.shiftType()));
 
-        BigDecimal discountLiters = BigDecimal.ZERO;
+        List<FuelReading> readings = new ArrayList<>();
+        BigDecimal totalRealization = BigDecimal.ZERO;
+        BigDecimal legacyDiscountLiters = BigDecimal.ZERO;
         if (dto.pumps() != null) {
             for (PumpReadingDto p : dto.pumps()) {
                 if (p.pumpNumber() < 1 || p.pumpNumber() > shift.getStation().getPumpCount()) {
@@ -169,22 +173,27 @@ public class ShiftService {
                 // пустые строки колонок (нет начала и конца) не сохраняем
                 BigDecimal start = nz(p.start());
                 BigDecimal end = nz(p.end());
-                BigDecimal pumpDiscount = nz(p.discountLiters());
                 if (start.signum() == 0 && end.signum() == 0) {
                     continue;
-                }
-                if (pumpDiscount.signum() < 0 || pumpDiscount.compareTo(end.subtract(start)) > 0) {
-                    throw new IllegalArgumentException("Скидочные литры не могут превышать реализацию колонки " + p.pumpNumber());
                 }
                 FuelReading r = new FuelReading();
                 r.setPumpNumber((short) p.pumpNumber());
                 r.setReadingStart(start);
                 r.setReadingEnd(end);
-                r.setDiscountLiters(pumpDiscount);
                 shift.addReading(r);
-                discountLiters = discountLiters.add(pumpDiscount);
+                readings.add(r);
+                totalRealization = totalRealization.add(end.subtract(start).max(BigDecimal.ZERO));
+                legacyDiscountLiters = legacyDiscountLiters.add(nz(p.discountLiters()));
             }
         }
+
+        BigDecimal discountLiters = dto.discountLiters() != null
+                ? nz(dto.discountLiters())
+                : legacyDiscountLiters;
+        if (discountLiters.signum() < 0 || discountLiters.compareTo(totalRealization) > 0) {
+            throw new IllegalArgumentException("Скидочные литры не могут превышать общую реализацию");
+        }
+        allocateDiscountLiters(readings, totalRealization, discountLiters);
 
         ShiftBreakdown b = shift.getBreakdown();
         if (b == null) {
@@ -195,7 +204,7 @@ public class ShiftService {
         // на создании снапшотятся из настроек (см. create), при правке — остаются.
         b.setTalonyLiters(nz(dto.voucherLiters()));
         b.setCardLiters(nz(dto.cardLiters()));
-        b.setDiscountLiters(discountLiters);
+        b.setDiscountLiters(discountLiters.setScale(2, RoundingMode.HALF_UP));
         b.setKaspiQr(nz(dto.kaspiQR()));
         b.setKaspiTransfer(nz(dto.kaspiTransfer()));
         b.setHalykQr(nz(dto.halykQR()));
@@ -233,6 +242,33 @@ public class ShiftService {
     private static String describe(Shift shift) {
         return "Период " + shift.getStartedAt() + " – " + shift.getEndedAt()
                 + ", показаний колонок: " + shift.getReadings().size();
+    }
+
+    /** Распределяет общую скидку по колонкам только для хранения и расчёта их цен. */
+    private static void allocateDiscountLiters(List<FuelReading> readings,
+                                               BigDecimal totalRealization,
+                                               BigDecimal discountLiters) {
+        BigDecimal remainingVolume = totalRealization;
+        BigDecimal remainingDiscount = discountLiters.setScale(2, RoundingMode.HALF_UP);
+        for (int i = 0; i < readings.size(); i++) {
+            FuelReading reading = readings.get(i);
+            BigDecimal volume = reading.getReadingEnd().subtract(reading.getReadingStart()).max(BigDecimal.ZERO);
+            BigDecimal allocated;
+            if (i == readings.size() - 1) {
+                allocated = remainingDiscount.min(volume);
+            } else if (volume.signum() == 0 || remainingVolume.signum() == 0) {
+                allocated = BigDecimal.ZERO;
+            } else {
+                allocated = remainingDiscount.multiply(volume)
+                        .divide(remainingVolume, 8, RoundingMode.HALF_UP)
+                        .setScale(2, RoundingMode.HALF_UP)
+                        .min(remainingDiscount)
+                        .min(volume);
+            }
+            reading.setDiscountLiters(allocated);
+            remainingDiscount = remainingDiscount.subtract(allocated).setScale(2, RoundingMode.HALF_UP);
+            remainingVolume = remainingVolume.subtract(volume);
+        }
     }
 
     private Shift load(Long id) {

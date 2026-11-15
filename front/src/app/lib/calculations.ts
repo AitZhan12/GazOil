@@ -5,6 +5,26 @@ export function round2(num: number): number {
   return Math.round((num + Number.EPSILON) * 100) / 100;
 }
 
+// Общая скидка распределяется по колонкам пропорционально их реализации.
+export function distributeDiscountLiters(
+  pumps: Array<{ start: number; end: number }>,
+  discountLiters: number,
+): number[] {
+  const volumes = pumps.map(p => Math.max(0, p.end - p.start));
+  let remainingVolume = volumes.reduce((sum, volume) => sum + volume, 0);
+  let remainingDiscount = Math.min(Math.max(0, discountLiters), remainingVolume);
+
+  return volumes.map((volume, index) => {
+    if (index === volumes.length - 1) return round2(Math.min(volume, remainingDiscount));
+    if (volume <= 0 || remainingVolume <= 0) return 0;
+    const share = round2(remainingDiscount * volume / remainingVolume);
+    const allocated = Math.min(volume, remainingDiscount, share);
+    remainingDiscount = round2(remainingDiscount - allocated);
+    remainingVolume -= volume;
+    return allocated;
+  });
+}
+
 // Блок «ИЗ НИХ» бумажного листа: владелец вводит литры и безнал, цены 107/112 —
 // снапшот смены. Один в один с бэковым ShiftCalculator.
 export function calculateShiftFields(
