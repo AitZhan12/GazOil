@@ -1,4 +1,6 @@
 package kz.azs.web.dto;
 
-public record StationInfo(Long id, String name, int pumpCount) {
+import java.util.List;
+
+public record StationInfo(Long id, String name, int pumpCount, List<Integer> activePumpNumbers) {
 }

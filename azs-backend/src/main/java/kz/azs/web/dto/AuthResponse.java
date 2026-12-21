@@ -8,6 +8,7 @@ public record AuthResponse(
         Long stationId,
         String stationName,
         int pumpCount,
+        List<Integer> activePumpNumbers,
         List<StationInfo> stations,
         String role,
         Long operatorId,

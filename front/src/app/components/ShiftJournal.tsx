@@ -1,13 +1,13 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router';
-import { Plus, Pencil, Trash2, Layers, AlertTriangle, Check } from 'lucide-react';
+import { Plus, Pencil, Trash2, Layers, AlertTriangle, Check, ArrowRight } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { getShifts, getOperators, deleteShift, setShiftCashCollected } from '../lib/storage';
+import { getShifts, getOperators, deleteShift, setShiftCashCollected, getCurrentShiftHandoff, createShiftHandoff, cancelShiftHandoff } from '../lib/storage';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './ui/alert-dialog';
 import { formatCurrency, formatLiters } from '../lib/calculations';
-import { Operator, Shift, SHIFT_TYPE_LABELS } from '../types';
+import { Operator, Shift, ShiftHandoff, SHIFT_TYPE_LABELS } from '../types';
 import { getCurrentUser } from '../lib/auth';
 
 export function ShiftJournal() {
@@ -26,14 +26,19 @@ export function ShiftJournal() {
   const [cashReceived, setCashReceived] = useState('');
   const [voucherReceived, setVoucherReceived] = useState('');
   const [updatingCollection, setUpdatingCollection] = useState(false);
+  const [handoff, setHandoff] = useState<ShiftHandoff>();
+  const [handoffShift, setHandoffShift] = useState<Shift | null>(null);
+  const [handoffTarget, setHandoffTarget] = useState('');
+  const [handoffLoading, setHandoffLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getOperators(), getShifts()])
-      .then(([ops, shs]) => {
+    Promise.all([getOperators(), getShifts(), getCurrentShiftHandoff()])
+      .then(([ops, shs, currentHandoff]) => {
         if (cancelled) return;
         setOperators(ops);
         setShifts(shs);
+        setHandoff(currentHandoff);
       })
       .catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : 'Ошибка загрузки'); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -148,6 +153,39 @@ export function ShiftJournal() {
   const totalCash = filteredShifts.reduce((s, sh) => s + sh.totalCash, 0);
   const totalCashDebt = filteredShifts.reduce((s, sh) => s + cashDebt(sh), 0);
   const totalVoucherDebt = filteredShifts.reduce((s, sh) => s + voucherDebt(sh), 0);
+  const lastShift = useMemo(
+    () => [...shifts].sort((a, b) => `${b.startDate} ${b.startTime}`.localeCompare(`${a.startDate} ${a.startTime}`))[0],
+    [shifts]
+  );
+  const canTransfer = !isAdmin && !!lastShift && lastShift.operatorId === getCurrentUser().operatorId && !handoff;
+
+  const openHandoff = () => {
+    if (!lastShift) return;
+    setHandoffShift(lastShift);
+    setHandoffTarget(operators.find(op => op.active && op.id !== getCurrentUser().operatorId)?.id ?? '');
+  };
+
+  const confirmHandoff = async () => {
+    if (!handoffShift || !handoffTarget) return;
+    setHandoffLoading(true);
+    try {
+      const created = await createShiftHandoff(handoffShift.id, handoffTarget);
+      setHandoff(created);
+      setHandoffShift(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось передать смену');
+    } finally { setHandoffLoading(false); }
+  };
+
+  const handleCancelHandoff = async () => {
+    if (!handoff || !confirm('Отменить передачу смены?')) return;
+    try {
+      await cancelShiftHandoff(handoff.id);
+      setHandoff(undefined);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось отменить передачу');
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -168,14 +206,29 @@ export function ShiftJournal() {
               {filteredShifts.length} смен{filteredShifts.length === 1 ? 'а' : filteredShifts.length < 5 ? 'ы' : ''} за период
             </p>
           </div>
-          <Link to="/shift/new">
-            <Button className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white h-8 px-3 whitespace-nowrap shadow-sm shadow-blue-900/10" style={{ fontSize: '13px' }}>
-              <Plus className="size-3.5" />
-              Новая смена
-            </Button>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to="/shift/new">
+              <Button disabled={!isAdmin && !!handoff} className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white h-8 px-3 whitespace-nowrap shadow-sm shadow-blue-900/10" style={{ fontSize: '13px' }}>
+                <Plus className="size-3.5" />
+                Новая смена
+              </Button>
+            </Link>
+            {canTransfer && (
+              <Button onClick={openHandoff} className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white h-8 px-3 whitespace-nowrap" style={{ fontSize: '13px' }}>
+                <ArrowRight className="size-3.5" />
+                Передать смену
+              </Button>
+            )}
+          </div>
         </div>
       </div>
+
+      {handoff && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-blue-900" style={{ fontSize: '13px' }}>
+          <span>Смена передана оператору <strong>{handoff.toOperatorName}</strong>. Новая смена будет доступна после его заполнения.</span>
+          {isAdmin && <Button variant="outline" onClick={handleCancelHandoff} className="h-8 border-red-200 text-red-700 hover:bg-red-50" style={{ fontSize: '12px' }}>Отменить передачу</Button>}
+        </div>
+      )}
 
       {/* Filters bar */}
       <div className="bg-white border border-[#d1d9e6] rounded-lg px-4 py-3 flex items-center gap-3 sm:gap-4 flex-wrap">
@@ -430,6 +483,29 @@ export function ShiftJournal() {
             <AlertDialogCancel disabled={updatingCollection}>Отмена</AlertDialogCancel>
             <AlertDialogAction onClick={confirmCollection} disabled={updatingCollection} className="bg-blue-600 hover:bg-blue-700">
               {updatingCollection ? 'Сохранение...' : 'Подтвердить'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!handoffShift} onOpenChange={open => !open && !handoffLoading && setHandoffShift(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Передать следующую смену</AlertDialogTitle>
+            <AlertDialogDescription>После передачи только выбранный оператор сможет заполнить новую смену.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <div>
+            <label htmlFor="handoff-target" className="text-slate-600" style={{ fontSize: '12px' }}>Оператор</label>
+            <Select value={handoffTarget} onValueChange={setHandoffTarget}>
+              <SelectTrigger id="handoff-target" className="mt-1 h-8 border-[#d1d9e6] bg-[#f8fafc]" style={{ fontSize: '13px' }}><SelectValue placeholder="Выберите оператора" /></SelectTrigger>
+              <SelectContent>
+                {operators.filter(op => op.active && op.id !== getCurrentUser().operatorId).map(op => <SelectItem key={op.id} value={op.id} style={{ fontSize: '13px' }}>{op.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={handoffLoading}>Отмена</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmHandoff} disabled={handoffLoading || !handoffTarget} className="bg-emerald-600 hover:bg-emerald-700">
+              {handoffLoading ? 'Передача...' : 'Передать'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

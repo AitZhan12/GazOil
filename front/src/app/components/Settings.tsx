@@ -10,7 +10,7 @@ import { getCurrentUser } from '../lib/auth';
 export function Settings() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [fuelPrice, setFuelPrice] = useState<FuelPrice[] | null>(null);
-  const pumpCount = getCurrentUser().pumpCount;
+  const activePumpNumbers = getCurrentUser().activePumpNumbers;
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -127,7 +127,7 @@ export function Settings() {
               <span className="text-slate-700" style={{ fontSize: '13px', fontWeight: 600 }}>Цены (₸/л)</span>
             </div>
              <div className={`${bodyClass} space-y-2.5`}>
-               {fuelPrice.slice(0, pumpCount).map(price => (
+               {fuelPrice.filter(price => activePumpNumbers.includes(price.pumpNumber)).map(price => (
                  <div key={price.pumpNumber} className="rounded-md border border-[#edf0f5] p-3 space-y-2">
                    <div className="text-slate-700" style={{ fontSize: '12px', fontWeight: 600 }}>Колонка {price.pumpNumber}</div>
                    {rateField(`discountPrice-${price.pumpNumber}`, 'Дисконтная', price.discountPrice, v => patchPrice(price.pumpNumber, { discountPrice: num(v) }))}

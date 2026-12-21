@@ -5,7 +5,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { getOperators, getShifts, getShiftById, addShift, updateShift, getSettings, getFuelPrice, getDeliveries, getTankResets, parseShiftDocument } from '../lib/storage';
+import { getOperators, getShifts, getShiftById, addShift, updateShift, getSettings, getFuelPrice, getDeliveries, getTankResets, getCurrentShiftHandoff, parseShiftDocument } from '../lib/storage';
 import { calculateShiftFields, distributeDiscountLiters, formatCurrency, formatLiters, formatNumber, salaryRateFor, bonusForLiters } from '../lib/calculations';
 import { getLastPumpReadings } from '../lib/shift-helpers';
 import { getCurrentUser } from '../lib/auth';
@@ -123,7 +123,7 @@ export function ShiftForm() {
   const isEditing = !!id;
   const currentUser = getCurrentUser();
   const isOperator = currentUser.role === 'OPERATOR';
-  const pumpCount = currentUser.pumpCount;
+  const activePumpNumbers = currentUser.activePumpNumbers;
 
   const [operators, setOperators] = useState<Operator[]>([]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -134,6 +134,7 @@ export function ShiftForm() {
   const [loadError, setLoadError] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
+  const [handoffBlocked, setHandoffBlocked] = useState(false);
 
   const [operatorId, setOperatorId] = useState('');
   const [receivedById, setReceivedById] = useState('');
@@ -226,18 +227,19 @@ export function ShiftForm() {
       setEndDate(shift.endDate);
       setEndDateText(isoToRu(shift.endDate));
       setEndTime(shift.endTime);
-      setPump1Start(String(shift.pumps[0]?.start ?? ''));
-      setPump1End(String(shift.pumps[0]?.end ?? ''));
-      setPump2Start(String(shift.pumps[1]?.start ?? ''));
-      setPump2End(String(shift.pumps[1]?.end ?? ''));
-      setPump3Start(String(shift.pumps[2]?.start ?? ''));
-      setPump3End(String(shift.pumps[2]?.end ?? ''));
-      setPump1DiscountPrice(String(shift.pumps[0]?.discountPrice ?? shift.discountPrice ?? 0));
-      setPump2DiscountPrice(String(shift.pumps[1]?.discountPrice ?? shift.discountPrice ?? 0));
-      setPump3DiscountPrice(String(shift.pumps[2]?.discountPrice ?? shift.discountPrice ?? 0));
-      setPump1RegularPrice(String(shift.pumps[0]?.regularPrice ?? shift.regularPrice ?? 0));
-      setPump2RegularPrice(String(shift.pumps[1]?.regularPrice ?? shift.regularPrice ?? 0));
-      setPump3RegularPrice(String(shift.pumps[2]?.regularPrice ?? shift.regularPrice ?? 0));
+       const reading = (number: number) => shift.pumps.find(pump => pump.pumpNumber === number);
+       setPump1Start(String(reading(1)?.start ?? ''));
+       setPump1End(String(reading(1)?.end ?? ''));
+       setPump2Start(String(reading(2)?.start ?? ''));
+       setPump2End(String(reading(2)?.end ?? ''));
+       setPump3Start(String(reading(3)?.start ?? ''));
+       setPump3End(String(reading(3)?.end ?? ''));
+       setPump1DiscountPrice(String(reading(1)?.discountPrice ?? shift.discountPrice ?? 0));
+       setPump2DiscountPrice(String(reading(2)?.discountPrice ?? shift.discountPrice ?? 0));
+       setPump3DiscountPrice(String(reading(3)?.discountPrice ?? shift.discountPrice ?? 0));
+       setPump1RegularPrice(String(reading(1)?.regularPrice ?? shift.regularPrice ?? 0));
+       setPump2RegularPrice(String(reading(2)?.regularPrice ?? shift.regularPrice ?? 0));
+       setPump3RegularPrice(String(reading(3)?.regularPrice ?? shift.regularPrice ?? 0));
       setVoucherLiters(String(shift.voucherLiters ?? 0));
       setCardLiters(String(shift.cardLiters ?? 0));
       setDiscountLiters(String(shift.discountLiters ?? shift.pumps.reduce((sum, pump) => sum + (pump.discountLiters ?? 0), 0)));
@@ -249,7 +251,7 @@ export function ShiftForm() {
 
     async function load() {
       try {
-        const [ops, appSettings, shs, dels, rsts] = await Promise.all([getOperators(), getSettings(), getShifts(), getDeliveries(), getTankResets()]);
+        const [ops, appSettings, shs, dels, rsts, handoff] = await Promise.all([getOperators(), getSettings(), getShifts(), getDeliveries(), getTankResets(), getCurrentShiftHandoff()]);
         if (cancelled) return;
         setOperators(ops.filter(op => op.active));
         setSettings(appSettings);
@@ -263,6 +265,12 @@ export function ShiftForm() {
           if (shift) fillFromShift(shift);
           else setLoadError('Смена не найдена');
         } else {
+          if (isOperator && ((!handoff && shs.length > 0) || (handoff && handoff.toOperatorId !== currentUser.operatorId))) {
+            setHandoffBlocked(true);
+            setLoadError(handoff
+              ? `Сейчас смену должен заполнить оператор ${handoff.toOperatorName}`
+              : 'Смена ещё не передана оператору');
+          }
           const today = new Date().toISOString().split('T')[0];
           const lastShiftDate = shs.reduce<string | null>((latest, shift) => {
             return !latest || shift.startDate > latest ? shift.startDate : latest;
@@ -287,14 +295,14 @@ export function ShiftForm() {
            setPump3RegularPrice(String(p3?.basePrice ?? 0));
           const lastReadings = await getLastPumpReadings();
           if (cancelled) return;
-          if (lastReadings && lastReadings.length >= pumpCount) {
-            const ends = lastReadings.map(r => r.end);
+           if (lastReadings && lastReadings.length > 0) {
+             const ends = activePumpNumbers.map(number => lastReadings.find(reading => reading.pumpNumber === number)?.end ?? 0);
             // Контроль непрерывности включаем только при наличии реальной прошлой смены
             // (иначе на самой первой смене был бы ложный «разрыв» против нулей).
             if (ends.some(e => e > 0)) setExpectedStarts(ends);
-            setPump1Start(String(ends[0] ?? 0));
-            setPump2Start(String(ends[1] ?? 0));
-            if (pumpCount >= 3) setPump3Start(String(ends[2] ?? 0));
+             setPump1Start(String(lastReadings.find(reading => reading.pumpNumber === 1)?.end ?? 0));
+             setPump2Start(String(lastReadings.find(reading => reading.pumpNumber === 2)?.end ?? 0));
+             setPump3Start(String(lastReadings.find(reading => reading.pumpNumber === 3)?.end ?? 0));
            }
            setOperatorId(currentUser.operatorId ?? '');
          }
@@ -312,10 +320,10 @@ export function ShiftForm() {
   const pump3Volume = (parseFloat(pump3End) || 0) - (parseFloat(pump3Start) || 0);
 
   const pumpBases = [
-    { start: parseFloat(pump1Start) || 0, end: parseFloat(pump1End) || 0, discountPrice: parseFloat(pump1DiscountPrice) || 0, regularPrice: parseFloat(pump1RegularPrice) || 0 },
-    { start: parseFloat(pump2Start) || 0, end: parseFloat(pump2End) || 0, discountPrice: parseFloat(pump2DiscountPrice) || 0, regularPrice: parseFloat(pump2RegularPrice) || 0 },
-    { start: parseFloat(pump3Start) || 0, end: parseFloat(pump3End) || 0, discountPrice: parseFloat(pump3DiscountPrice) || 0, regularPrice: parseFloat(pump3RegularPrice) || 0 },
-  ].slice(0, pumpCount);
+    { number: 1, start: parseFloat(pump1Start) || 0, end: parseFloat(pump1End) || 0, discountPrice: parseFloat(pump1DiscountPrice) || 0, regularPrice: parseFloat(pump1RegularPrice) || 0 },
+    { number: 2, start: parseFloat(pump2Start) || 0, end: parseFloat(pump2End) || 0, discountPrice: parseFloat(pump2DiscountPrice) || 0, regularPrice: parseFloat(pump2RegularPrice) || 0 },
+    { number: 3, start: parseFloat(pump3Start) || 0, end: parseFloat(pump3End) || 0, discountPrice: parseFloat(pump3DiscountPrice) || 0, regularPrice: parseFloat(pump3RegularPrice) || 0 },
+  ].filter(pump => activePumpNumbers.includes(pump.number));
   const discountAllocation = distributeDiscountLiters(pumpBases, parseFloat(discountLiters) || 0);
   const pumps = pumpBases.map((pump, index) => ({ ...pump, discountLiters: discountAllocation[index] }));
 
@@ -332,8 +340,8 @@ export function ShiftForm() {
   // Контроль непрерывности: «начало» новой смены должно совпасть с «концом» прошлой.
   // Если оператор изменил подставленное значение — это сигнал (опечатка/пропуск смены).
   const continuityMismatches = (!isEditing && expectedStarts)
-     ? [pump1Start, pump2Start, pump3Start].slice(0, pumpCount)
-        .map((s, i) => ({ pump: i + 1, entered: parseFloat(s) || 0, expected: expectedStarts[i] }))
+     ? activePumpNumbers
+         .map((number, i) => ({ pump: number, entered: parseFloat([pump1Start, pump2Start, pump3Start][number - 1]) || 0, expected: expectedStarts[i] }))
         .filter(m => Math.abs(m.entered - m.expected) > 0.005)
     : [];
 
@@ -384,10 +392,10 @@ export function ShiftForm() {
     if (!endTime) newErrors.endTime = 'Укажите время окончания';
     else if (!isValidTime(endTime)) newErrors.endTime = 'Время в формате ЧЧ:ММ';
     if (pump1Volume < 0) newErrors.pump1 = 'Конец смены должен быть больше начала';
-    if (pump2Volume < 0) newErrors.pump2 = 'Конец смены должен быть больше начала';
-    if (pumpCount >= 3 && pump3Volume < 0) newErrors.pump3 = 'Конец смены должен быть больше начала';
+    if (activePumpNumbers.includes(2) && pump2Volume < 0) newErrors.pump2 = 'Конец смены должен быть больше начала';
+    if (activePumpNumbers.includes(3) && pump3Volume < 0) newErrors.pump3 = 'Конец смены должен быть больше начала';
     const totalDiscountLiters = parseFloat(discountLiters) || 0;
-    if (totalDiscountLiters < 0 || totalDiscountLiters > Math.max(0, pump1Volume) + Math.max(0, pump2Volume) + (pumpCount >= 3 ? Math.max(0, pump3Volume) : 0)) {
+    if (totalDiscountLiters < 0 || totalDiscountLiters > activePumpNumbers.reduce((sum, number) => sum + Math.max(0, [pump1Volume, pump2Volume, pump3Volume][number - 1]), 0)) {
       newErrors.discountLiters = 'Скидочные литры больше общей реализации';
     }
     const startDateTime = new Date(`${startDate}T${startTime}`);
@@ -400,12 +408,16 @@ export function ShiftForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate() || saving) return;
-    const pumpReadings: PumpReading[] = [
-      { pumpNumber: 1, start: pumps[0]?.start ?? 0, end: pumps[0]?.end ?? 0, volume: pump1Volume, discountLiters: pumps[0]?.discountLiters ?? 0, discountPrice: pumps[0]?.discountPrice ?? 0, regularPrice: pumps[0]?.regularPrice ?? 0 },
-      { pumpNumber: 2, start: pumps[1]?.start ?? 0, end: pumps[1]?.end ?? 0, volume: pump2Volume, discountLiters: pumps[1]?.discountLiters ?? 0, discountPrice: pumps[1]?.discountPrice ?? 0, regularPrice: pumps[1]?.regularPrice ?? 0 },
-      { pumpNumber: 3, start: pumps[2]?.start ?? 0, end: pumps[2]?.end ?? 0, volume: pump3Volume, discountLiters: pumps[2]?.discountLiters ?? 0, discountPrice: pumps[2]?.discountPrice ?? 0, regularPrice: pumps[2]?.regularPrice ?? 0 },
-    ].slice(0, pumpCount);
+    if (!validate() || saving || handoffBlocked) return;
+    const pumpReadings: PumpReading[] = pumps.map(pump => ({
+      pumpNumber: pump.number,
+      start: pump.start,
+      end: pump.end,
+      volume: pump.end - pump.start,
+      discountLiters: pump.discountLiters,
+      discountPrice: pump.discountPrice,
+      regularPrice: pump.regularPrice,
+    }));
     const shift: Shift = {
       id: isEditing ? (id as string) : '',
       operatorId, receivedById: receivedById || undefined,
@@ -515,8 +527,8 @@ export function ShiftForm() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <Label htmlFor="operator" className="required text-slate-600" style={{ fontSize: '12px' }}>Оператор</Label>
-                <Select value={operatorId} onValueChange={setOperatorId}>
-                  <SelectTrigger id="operator" className={`h-8 border-[#d1d9e6] bg-[#f8fafc] mt-1 ${errors.operatorId ? 'border-red-400' : ''}`} style={{ fontSize: '13px' }}>
+                  <Select value={operatorId} onValueChange={setOperatorId} disabled={isOperator}>
+                   <SelectTrigger id="operator" className={`h-8 border-[#d1d9e6] bg-[#f8fafc] mt-1 ${errors.operatorId ? 'border-red-400' : ''}`} style={{ fontSize: '13px' }}>
                     <SelectValue placeholder="Выберите…" />
                   </SelectTrigger>
                   <SelectContent>
@@ -644,7 +656,7 @@ export function ShiftForm() {
                   { num: 1, start: pump1Start, setStart: setPump1Start, end: pump1End, setEnd: setPump1End, discountPrice: pump1DiscountPrice, regularPrice: pump1RegularPrice, volume: pump1Volume, err: errors.pump1 },
                   { num: 2, start: pump2Start, setStart: setPump2Start, end: pump2End, setEnd: setPump2End, discountPrice: pump2DiscountPrice, regularPrice: pump2RegularPrice, volume: pump2Volume, err: errors.pump2 },
                   { num: 3, start: pump3Start, setStart: setPump3Start, end: pump3End, setEnd: setPump3End, discountPrice: pump3DiscountPrice, regularPrice: pump3RegularPrice, volume: pump3Volume, err: errors.pump3 },
-                ].slice(0, pumpCount).map(pump => (
+                ].filter(pump => activePumpNumbers.includes(pump.num)).map(pump => (
                   <tr key={pump.num} className="border-b border-[#edf0f5]">
                     <td className="px-4 py-2 border-r border-[#edf0f5]">
                       <span className="inline-flex items-center justify-center size-6 rounded bg-slate-100 text-slate-700" style={{ fontSize: '12px', fontWeight: 600 }}>{pump.num}</span>
@@ -678,7 +690,7 @@ export function ShiftForm() {
               </tfoot>
             </table>
           </div>
-           {(errors.pump1 || errors.pump2 || (pumpCount >= 3 && errors.pump3) || errors.discountLiters) && (
+           {(errors.pump1 || (activePumpNumbers.includes(2) && errors.pump2) || (activePumpNumbers.includes(3) && errors.pump3) || errors.discountLiters) && (
             <div className="px-5 py-2 flex items-center gap-1.5 text-red-600" style={{ fontSize: '12px' }}>
               <AlertTriangle className="size-3.5" />
               {errors.pump1 || errors.pump2 || errors.pump3 || errors.discountLiters}
@@ -816,7 +828,7 @@ export function ShiftForm() {
           </div>
         )}
         <div className="flex items-center gap-3 pt-2">
-          <Button type="submit" disabled={saving} className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white h-9 px-5 disabled:opacity-60" style={{ fontSize: '13px', fontWeight: 500 }}>
+           <Button type="submit" disabled={saving || handoffBlocked} className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white h-9 px-5 disabled:opacity-60" style={{ fontSize: '13px', fontWeight: 500 }}>
             <Save className="size-3.5" />
             {saving ? 'Сохранение…' : isEditing ? 'Сохранить изменения' : 'Создать смену'}
           </Button>

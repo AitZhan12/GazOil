@@ -1,4 +1,4 @@
-import { AppSettings, AuditEvent, FuelPrice, GasDelivery, Operator, Shift, TankReset, WaterRecord } from '../types';
+import { AppSettings, AuditEvent, FuelPrice, GasDelivery, Operator, Shift, ShiftHandoff, TankReset, WaterRecord } from '../types';
 import { getAuthToken, getCurrentUser, logout } from './auth';
 
 // База API бэка (Spring Boot). Можно переопределить через VITE_API_URL.
@@ -100,6 +100,24 @@ export function updateShift(id: string, shift: Shift): Promise<Shift> {
 
 export function deleteShift(id: string): Promise<void> {
   return http<void>(`/shifts/${id}`, { method: 'DELETE' });
+}
+
+export function getCurrentShiftHandoff(): Promise<ShiftHandoff | undefined> {
+  return http<ShiftHandoff>('/shift-handoffs/current').catch(error => {
+    if (error instanceof Error && error.message.includes('(204)')) return undefined;
+    return undefined;
+  });
+}
+
+export function createShiftHandoff(previousShiftId: string, toOperatorId: string): Promise<ShiftHandoff> {
+  return http<ShiftHandoff>('/shift-handoffs', {
+    method: 'POST',
+    body: JSON.stringify({ previousShiftId, toOperatorId }),
+  });
+}
+
+export function cancelShiftHandoff(id: string): Promise<void> {
+  return http<void>(`/shift-handoffs/${id}`, { method: 'DELETE' });
 }
 
 export function setShiftCashCollected(id: string, cashCollected: boolean, cashReceived?: number, voucherReceived?: number): Promise<Shift> {

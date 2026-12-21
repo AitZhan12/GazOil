@@ -13,7 +13,8 @@ type AuthResponse = {
   stationId: number;
   stationName: string;
   pumpCount: number;
-  stations: { id: number; name: string; pumpCount: number }[];
+  activePumpNumbers: number[];
+  stations: { id: number; name: string; pumpCount: number; activePumpNumbers: number[] }[];
   role: 'ADMIN' | 'OPERATOR';
   operatorId?: number;
   operatorName?: string;
@@ -44,12 +45,13 @@ export function getCurrentUser(): { username: string | null; stationId: string |
       stationId: localStorage.getItem(STATION_ID_KEY),
       stationName: localStorage.getItem(STATION_KEY),
       pumpCount: Number(localStorage.getItem('azs.station.pumpCount')) || 3,
+      activePumpNumbers: readActivePumpNumbers(),
       role: (localStorage.getItem('azs.role') as 'ADMIN' | 'OPERATOR' | null) ?? null,
       operatorId: localStorage.getItem('azs.operator.id'),
       operatorName: localStorage.getItem('azs.operator.name'),
     };
   } catch {
-    return { username: null, stationId: null, stationName: null, pumpCount: 3, role: null, operatorId: null, operatorName: null };
+    return { username: null, stationId: null, stationName: null, pumpCount: 3, activePumpNumbers: [1, 2, 3], role: null, operatorId: null, operatorName: null };
   }
 }
 
@@ -76,6 +78,7 @@ export async function login(username: string, password: string): Promise<void> {
     localStorage.setItem(STATION_ID_KEY, String(body.stationId));
     localStorage.setItem(STATION_KEY, body.stationName);
     localStorage.setItem('azs.station.pumpCount', String(body.pumpCount));
+    localStorage.setItem('azs.station.activePumps', JSON.stringify(body.activePumpNumbers ?? [1, 2, 3]));
     localStorage.setItem(STATIONS_KEY, JSON.stringify(body.stations ?? []));
     localStorage.setItem('azs.role', body.role);
     if (body.operatorId != null) localStorage.setItem('azs.operator.id', String(body.operatorId));
@@ -92,6 +95,7 @@ export function logout(): void {
     localStorage.removeItem(STATION_KEY);
     localStorage.removeItem(STATION_ID_KEY);
     localStorage.removeItem('azs.station.pumpCount');
+    localStorage.removeItem('azs.station.activePumps');
     localStorage.removeItem(STATIONS_KEY);
     localStorage.removeItem('azs.role');
     localStorage.removeItem('azs.operator.id');
@@ -102,7 +106,7 @@ export function logout(): void {
 export function getAvailableStations(): { id: string; name: string; pumpCount: number }[] {
   try {
     const stations = JSON.parse(localStorage.getItem(STATIONS_KEY) ?? '[]') as { id: string | number; name: string; pumpCount: number }[];
-    return stations.map(station => ({ ...station, id: String(station.id) }));
+  return stations.map(station => ({ ...station, id: String(station.id), activePumpNumbers: station.activePumpNumbers ?? [1, 2, 3] }));
   } catch {
     return [];
   }
@@ -118,8 +122,10 @@ export async function fetchAvailableStations(): Promise<{ id: string; name: stri
   });
   if (!res.ok) throw new Error('Не удалось загрузить список заправок');
   const stations = (await res.json()) as { id: string | number; name: string; pumpCount: number }[];
-  const normalized = stations.map(station => ({ ...station, id: String(station.id) }));
+  const normalized = stations.map(station => ({ ...station, id: String(station.id), activePumpNumbers: station.activePumpNumbers ?? [1, 2, 3] }));
   localStorage.setItem(STATIONS_KEY, JSON.stringify(normalized));
+  const selected = normalized.find(station => station.id === localStorage.getItem(STATION_ID_KEY));
+  if (selected) selectStation(selected);
   return normalized;
 }
 
@@ -127,4 +133,14 @@ export function selectStation(station: { id: string; name: string; pumpCount: nu
   localStorage.setItem(STATION_ID_KEY, String(station.id));
   localStorage.setItem(STATION_KEY, station.name);
   localStorage.setItem('azs.station.pumpCount', String(station.pumpCount));
+  localStorage.setItem('azs.station.activePumps', JSON.stringify(station.activePumpNumbers ?? [1, 2, 3]));
+}
+
+function readActivePumpNumbers(): number[] {
+  try {
+    const value = JSON.parse(localStorage.getItem('azs.station.activePumps') ?? '[1,2,3]');
+    return Array.isArray(value) && value.length > 0 ? value.map(Number) : [1, 2, 3];
+  } catch {
+    return [1, 2, 3];
+  }
 }

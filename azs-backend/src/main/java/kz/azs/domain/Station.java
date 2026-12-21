@@ -22,6 +22,10 @@ public class Station {
     @Column(name = "pump_count", nullable = false)
     private short pumpCount = 3;
 
+    /** Номера колонок, которые участвуют в учёте, например "1,3" для ГНП. */
+    @Column(name = "active_pump_numbers", nullable = false, length = 64)
+    private String activePumpNumbers = "1,2,3";
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

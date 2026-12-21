@@ -8,6 +8,18 @@ export interface StationInfo {
   id: string;
   name: string;
   pumpCount: number;
+  activePumpNumbers: number[];
+}
+
+export interface ShiftHandoff {
+  id: string;
+  previousShiftId: string;
+  fromOperatorId: string;
+  fromOperatorName: string;
+  toOperatorId: string;
+  toOperatorName: string;
+  status: 'WAITING' | 'COMPLETED' | 'CANCELLED';
+  createdAt: string;
 }
 
 export interface PumpReading {

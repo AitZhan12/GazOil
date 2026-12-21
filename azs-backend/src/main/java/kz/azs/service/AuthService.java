@@ -17,6 +17,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -96,8 +98,7 @@ public class AuthService {
     public List<StationInfo> availableStations() {
         return currentUser().getStations().stream()
                 .sorted(Comparator.comparing(Station::getId))
-                .map(station -> new StationInfo(
-                        station.getId(), station.getName(), station.getPumpCount()))
+                .map(AuthService::stationInfo)
                 .toList();
     }
 
@@ -105,13 +106,22 @@ public class AuthService {
         Station station = user.getStation();
         List<StationInfo> stations = user.getStations().stream()
                 .sorted(Comparator.comparing(Station::getId))
-                .map(s -> new StationInfo(s.getId(), s.getName(), s.getPumpCount()))
+                .map(AuthService::stationInfo)
                 .toList();
         return new AuthResponse(
                 user.getApiToken(), user.getUsername(), station.getId(), station.getName(),
-                station.getPumpCount(), stations, user.getRole(),
+                station.getPumpCount(), stationInfo(station).activePumpNumbers(), stations, user.getRole(),
                 user.getOperator() != null ? user.getOperator().getId() : null,
                 user.getOperator() != null ? user.getOperator().getFullName() : null);
+    }
+
+    private static StationInfo stationInfo(Station station) {
+        List<Integer> active = Arrays.stream(station.getActivePumpNumbers().split(","))
+                .map(String::trim)
+                .filter(value -> !value.isBlank())
+                .map(Integer::parseInt)
+                .collect(Collectors.toList());
+        return new StationInfo(station.getId(), station.getName(), station.getPumpCount(), active);
     }
 
     private static String hash(String salt, String password) {

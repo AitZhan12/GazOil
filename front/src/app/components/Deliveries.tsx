@@ -42,7 +42,7 @@ function isValidTime(t: string): boolean {
 }
 
 export function Deliveries() {
-  const pumpCount = getCurrentUser().pumpCount;
+  const activePumpNumbers = getCurrentUser().activePumpNumbers;
   const [deliveries, setDeliveries] = useState<GasDelivery[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [resets, setResets] = useState<TankReset[]>([]);
@@ -71,7 +71,7 @@ export function Deliveries() {
   const [resetDateText, setResetDateText] = useState('');
   const [resetTime, setResetTime] = useState('');
   const [resetNote, setResetNote] = useState('');
-  const [resetPumps, setResetPumps] = useState<string[]>(() => Array(pumpCount).fill(''));
+  const [resetPumps, setResetPumps] = useState<string[]>(() => Array(activePumpNumbers.length).fill(''));
 
   // Разбор сверки конкретного обнуления.
   const [detailReset, setDetailReset] = useState<TankReset | null>(null);
@@ -246,7 +246,7 @@ export function Deliveries() {
     setResetDateText(isoToRu(now.toISOString().split('T')[0]));
     setResetTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
     setResetNote('');
-    setResetPumps(Array(pumpCount).fill(''));
+    setResetPumps(Array(activePumpNumbers.length).fill(''));
     setIsResetOpen(true);
   };
 
@@ -638,13 +638,13 @@ export function Deliveries() {
             </div>
             <div>
               <Label className="text-slate-600" style={{ fontSize: '12px' }}>Показания колонок</Label>
-                <div className={`mt-1 grid gap-2 ${pumpCount === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                <div className={`mt-1 grid gap-2 ${activePumpNumbers.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
                 {resetPumps.map((val, i) => (
                   <div key={i}>
-                    <Input type="number" step="0.01" placeholder={`Колонка ${i + 1}`} value={val}
+                    <Input type="number" step="0.01" placeholder={`Колонка ${activePumpNumbers[i]}`} value={val}
                       onChange={e => setResetPumps(prev => prev.map((p, idx) => (idx === i ? e.target.value : p)))}
                       className="h-8 font-mono border-[#d1d9e6] bg-[#f8fafc]" style={{ fontSize: '13px' }} />
-                    <div className="text-slate-400 mt-0.5 text-center" style={{ fontSize: '10px' }}>Колонка {i + 1}</div>
+                    <div className="text-slate-400 mt-0.5 text-center" style={{ fontSize: '10px' }}>Колонка {activePumpNumbers[i]}</div>
                   </div>
                 ))}
               </div>

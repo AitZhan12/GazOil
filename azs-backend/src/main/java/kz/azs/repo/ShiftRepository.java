@@ -33,6 +33,10 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
 
     boolean existsByIdAndStationId(Long id, Long stationId);
 
+    boolean existsByStationId(Long stationId);
+
+    java.util.Optional<Shift> findFirstByStationIdOrderByStartedAtDesc(Long stationId);
+
     /**
      * Смены, чей интервал пересекается с [start, end). Касание встык
      * (конец одной == начало другой) пересечением НЕ считается.

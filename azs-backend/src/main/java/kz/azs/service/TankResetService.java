@@ -79,9 +79,14 @@ public class TankResetService {
     private void addReadings(TankReset r, TankResetDto dto) {
         List<BigDecimal> pumps = dto.pumpReadings();
         if (pumps == null) return;
-        for (int i = 0; i < pumps.size(); i++) {
+        List<Integer> activePumpNumbers = java.util.Arrays.stream(r.getStation().getActivePumpNumbers().split(","))
+                .map(String::trim)
+                .filter(value -> !value.isBlank())
+                .map(Integer::parseInt)
+                .toList();
+        for (int i = 0; i < pumps.size() && i < activePumpNumbers.size(); i++) {
             TankResetReading reading = new TankResetReading();
-            reading.setPumpNumber((short) (i + 1));
+            reading.setPumpNumber(activePumpNumbers.get(i).shortValue());
             reading.setReading(nz(pumps.get(i)));
             r.addReading(reading);
         }

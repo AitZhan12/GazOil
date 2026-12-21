@@ -26,9 +26,7 @@ public class OperatorService {
 
     @Transactional(readOnly = true)
     public List<OperatorDto> list() {
-        List<Operator> result = auth.isAdmin()
-                ? operators.findAllByStationIdOrderByIdAsc(auth.currentStation().getId())
-                : List.of(auth.currentOperatorUser().getOperator());
+        List<Operator> result = operators.findAllByStationIdOrderByIdAsc(auth.currentStation().getId());
         return result.stream()
                 .map(mapper::toDto).toList();
     }

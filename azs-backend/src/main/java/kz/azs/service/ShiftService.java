@@ -39,10 +39,11 @@ public class ShiftService {
     private final AzsMapper mapper;
     private final AuthService auth;
     private final AuditEventService audit;
+    private final ShiftHandoffService handoffs;
 
     public ShiftService(ShiftRepository shifts, OperatorRepository operators,
                          SettingsService settings, FuelPriceService fuelPrices,
-                         AzsMapper mapper, AuthService auth, AuditEventService audit) {
+                          AzsMapper mapper, AuthService auth, AuditEventService audit, ShiftHandoffService handoffs) {
         this.shifts = shifts;
         this.operators = operators;
         this.settings = settings;
@@ -50,6 +51,7 @@ public class ShiftService {
         this.mapper = mapper;
         this.auth = auth;
         this.audit = audit;
+        this.handoffs = handoffs;
     }
 
     @Transactional(readOnly = true)
@@ -69,12 +71,20 @@ public class ShiftService {
     }
 
     public ShiftDto create(ShiftDto dto) {
+        Station station = auth.currentStation();
+        if (!auth.isAdmin()) {
+            handoffs.requireNewShiftAccess(station, auth.currentOperatorUser().getOperator(),
+                    shifts.existsByStationId(station.getId()));
+        }
         Shift shift = new Shift();
-        shift.setStation(auth.currentStation());
+        shift.setStation(station);
         apply(shift, dto);
         validateOpeningReadings(shift, null, !auth.isAdmin());
         setReadingPrices(shift, fuelPrices.currentByPump(), Map.of());
         Shift saved = shifts.save(shift);
+        if (!auth.isAdmin()) {
+            handoffs.completeForRecipient(station, auth.currentOperatorUser().getOperator());
+        }
         audit.shift("CREATE", saved, describe(saved));
         return mapper.toDto(saved, settings.requireConfig());
     }
@@ -167,8 +177,8 @@ public class ShiftService {
         BigDecimal legacyDiscountLiters = BigDecimal.ZERO;
         if (dto.pumps() != null) {
             for (PumpReadingDto p : dto.pumps()) {
-                if (p.pumpNumber() < 1 || p.pumpNumber() > shift.getStation().getPumpCount()) {
-                    throw new IllegalArgumentException("Для этой заправки доступно колонок: " + shift.getStation().getPumpCount());
+                if (!activePumpNumbers(shift.getStation()).contains(p.pumpNumber())) {
+                    throw new IllegalArgumentException("Колонка " + p.pumpNumber() + " сейчас недоступна на этой заправке");
                 }
                 // пустые строки колонок (нет начала и конца) не сохраняем
                 BigDecimal start = nz(p.start());
@@ -343,5 +353,13 @@ public class ShiftService {
 
     private static BigDecimal nz(BigDecimal v) {
         return v != null ? v : BigDecimal.ZERO;
+    }
+
+    private static java.util.Set<Integer> activePumpNumbers(Station station) {
+        return java.util.Arrays.stream(station.getActivePumpNumbers().split(","))
+                .map(String::trim)
+                .filter(value -> !value.isBlank())
+                .map(Integer::parseInt)
+                .collect(java.util.stream.Collectors.toSet());
     }
 }

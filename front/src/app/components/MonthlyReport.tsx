@@ -45,7 +45,7 @@ function readStoredNestedMap(key: string): Record<string, Record<string, string>
 }
 
 export function MonthlyReport() {
-  const pumpCount = getCurrentUser().pumpCount;
+  const activePumpNumbers = getCurrentUser().activePumpNumbers;
   const serviceMemoKey = stationScopedKey(SERVICE_MEMO_KEY);
   const kaspiQrKey = stationScopedKey(KASPI_QR_KEY);
   const halykQrKey = stationScopedKey(HALYK_QR_KEY);
@@ -229,7 +229,7 @@ export function MonthlyReport() {
     const pumpOverrides = isReportEditing ? draftPumpOverrides : pumpOverridesByMonth[selectedMonth] ?? {};
     const breakdownOverrides = isReportEditing ? draftBreakdownOverrides : breakdownOverridesByMonth[selectedMonth] ?? {};
 
-    const pumpRows = Array.from({ length: pumpCount }, (_, index) => index + 1).map(pumpNumber => {
+     const pumpRows = activePumpNumbers.map(pumpNumber => {
       const withPump = monthShifts.filter(shift => shift.pumps.some(pump => pump.pumpNumber === pumpNumber));
       const first = withPump[0]?.pumps.find(pump => pump.pumpNumber === pumpNumber);
       const last = withPump[withPump.length - 1]?.pumps.find(pump => pump.pumpNumber === pumpNumber);
