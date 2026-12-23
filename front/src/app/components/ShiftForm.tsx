@@ -765,19 +765,23 @@ export function ShiftForm() {
                 {formatCurrency(calculated.discountAmount)}
               </div>
 
-              {/* Остаток (литр) по ценам колонок — расчёт */}
-              {cashRowValue('Остаток (литр) по ценам колонок', formatLiters(calculated.remainderLiters))}
+              {!isGnp && (
+                <>
+                  {/* Остаток (литр) по ценам колонок — расчёт */}
+                  {cashRowValue('Остаток (литр) по ценам колонок', formatLiters(calculated.remainderLiters))}
 
-              {/* Общая сумма (тг) по 112 тг — расчёт + формула */}
-              <div className="flex items-center justify-between gap-3 py-1.5 border-b border-[#edf0f5]">
-                <span className="text-slate-600" style={{ fontSize: '12px' }}>Общая сумма по ценам колонок</span>
-                <div className="flex flex-col items-end gap-0.5">
-                  <span className="font-mono text-slate-800" style={{ fontSize: '13px', fontWeight: 500 }}>{formatCurrency(calculated.baseAmount)}</span>
-                  <span className="font-mono text-slate-400" style={{ fontSize: '11px' }}>
-                     {formatNumber(calculated.remainderLiters, 2)} л по ценам колонок
-                  </span>
-                </div>
-              </div>
+                  {/* Общая сумма (тг) по 112 тг — расчёт + формула */}
+                  <div className="flex items-center justify-between gap-3 py-1.5 border-b border-[#edf0f5]">
+                    <span className="text-slate-600" style={{ fontSize: '12px' }}>Общая сумма по ценам колонок</span>
+                    <div className="flex flex-col items-end gap-0.5">
+                      <span className="font-mono text-slate-800" style={{ fontSize: '13px', fontWeight: 500 }}>{formatCurrency(calculated.baseAmount)}</span>
+                      <span className="font-mono text-slate-400" style={{ fontSize: '11px' }}>
+                        {formatNumber(calculated.remainderLiters, 2)} л по ценам колонок
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
 
               {/* Kaspi QR / перевод — ввод */}
               {!isGnp && cashRowInput('kaspiQR', 'Kaspi QR', kaspiQR, setKaspiQR, '₸')}
@@ -805,7 +809,7 @@ export function ShiftForm() {
         </div>
 
         {/* Блок Г — Зарплата за смену (превью; бэк пересчитает при сохранении) */}
-        <div className={sectionClass}>
+        {!isOperator && <div className={sectionClass}>
           <div className={sectionHeaderClass}>
             <span className="size-5 rounded bg-blue-600 text-white flex items-center justify-center shrink-0" style={{ fontSize: '10px', fontWeight: 700 }}>Г</span>
             <span className={sectionTitleClass} style={{ fontSize: '13px', fontWeight: 600 }}>Зарплата за смену</span>
@@ -826,7 +830,7 @@ export function ShiftForm() {
               </div>
             </div>
           </div>
-        </div>
+        </div>}
 
         {/* Submit */}
         {errors.submit && (
