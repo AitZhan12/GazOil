@@ -51,6 +51,7 @@ public class SettingsService {
         config.setRateFull(nz(dto.rateFull()));
         config.setRateDay(nz(dto.rateDay()));
         config.setRateNight(nz(dto.rateNight()));
+        config.setHourlyRate(nz(dto.hourlyRate()));
         config.setDefaultDiscountPrice(nz(dto.defaultDiscountPrice()));
         config.setDefaultBasePrice(nz(dto.defaultBasePrice()));
         config.setInitialStockLiters(nz(dto.initialStockLiters()));
@@ -82,7 +83,7 @@ public class SettingsService {
                 .map(t -> new BonusTierDto(t.getThresholdLiters(), t.getBonusAmount()))
                 .toList();
         return new SettingsDto(
-                c.getRateFull(), c.getRateDay(), c.getRateNight(),
+                c.getRateFull(), c.getRateDay(), c.getRateNight(), c.getHourlyRate(),
                 c.getDefaultDiscountPrice(), c.getDefaultBasePrice(),
                 c.getInitialStockLiters(), c.getTankCapacityLiters(),
                 c.getMeasurementToleranceLiters(), tiers);

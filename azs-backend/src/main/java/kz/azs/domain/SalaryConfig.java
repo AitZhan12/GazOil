@@ -34,6 +34,9 @@ public class SalaryConfig {
     @Column(name = "rate_night", nullable = false, precision = 12, scale = 2)
     private BigDecimal rateNight = BigDecimal.ZERO;
 
+    @Column(name = "hourly_rate", nullable = false, precision = 12, scale = 2)
+    private BigDecimal hourlyRate = BigDecimal.ZERO;
+
     @Column(name = "default_discount_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal defaultDiscountPrice = BigDecimal.ZERO;
 

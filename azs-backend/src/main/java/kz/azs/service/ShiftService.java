@@ -200,6 +200,9 @@ public class ShiftService {
         BigDecimal discountLiters = dto.discountLiters() != null
                 ? nz(dto.discountLiters())
                 : legacyDiscountLiters;
+        if ("ГНП".equals(shift.getStation().getName())) {
+            discountLiters = BigDecimal.ZERO;
+        }
         if (discountLiters.signum() < 0 || discountLiters.compareTo(totalRealization) > 0) {
             throw new IllegalArgumentException("Скидочные литры не могут превышать общую реализацию");
         }
@@ -213,9 +216,10 @@ public class ShiftService {
         // Ввод владельца — только литры и безнал. Цены 107/112 НЕ берём из формы:
         // на создании снапшотятся из настроек (см. create), при правке — остаются.
         b.setTalonyLiters(nz(dto.voucherLiters()));
-        b.setCardLiters(nz(dto.cardLiters()));
+        b.setCardLiters("ГНП".equals(shift.getStation().getName()) ? BigDecimal.ZERO : nz(dto.cardLiters()));
         b.setDiscountLiters(discountLiters.setScale(2, RoundingMode.HALF_UP));
-        b.setKaspiQr(nz(dto.kaspiQR()));
+        // Kaspi QR не используется на станции ГНП.
+        b.setKaspiQr("ГНП".equals(shift.getStation().getName()) ? BigDecimal.ZERO : nz(dto.kaspiQR()));
         b.setKaspiTransfer(nz(dto.kaspiTransfer()));
         b.setHalykQr(nz(dto.halykQR()));
         b.setHalykTransfer(nz(dto.halykTransfer()));

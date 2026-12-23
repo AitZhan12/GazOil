@@ -6,7 +6,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { getOperators, getShifts, getShiftById, addShift, updateShift, getSettings, getFuelPrice, getDeliveries, getTankResets, getCurrentShiftHandoff, parseShiftDocument } from '../lib/storage';
-import { calculateShiftFields, distributeDiscountLiters, formatCurrency, formatLiters, formatNumber, salaryRateFor, bonusForLiters } from '../lib/calculations';
+import { calculateShiftFields, distributeDiscountLiters, formatCurrency, formatLiters, formatNumber, hourlySalaryFor, bonusForLiters } from '../lib/calculations';
 import { getLastPumpReadings } from '../lib/shift-helpers';
 import { getCurrentUser } from '../lib/auth';
 import { balanceAroundShift } from '../lib/inventory';
@@ -123,6 +123,7 @@ export function ShiftForm() {
   const isEditing = !!id;
   const currentUser = getCurrentUser();
   const isOperator = currentUser.role === 'OPERATOR';
+  const isGnp = currentUser.stationName === 'ГНП';
   const activePumpNumbers = currentUser.activePumpNumbers;
 
   const [operators, setOperators] = useState<Operator[]>([]);
@@ -324,14 +325,14 @@ export function ShiftForm() {
     { number: 2, start: parseFloat(pump2Start) || 0, end: parseFloat(pump2End) || 0, discountPrice: parseFloat(pump2DiscountPrice) || 0, regularPrice: parseFloat(pump2RegularPrice) || 0 },
     { number: 3, start: parseFloat(pump3Start) || 0, end: parseFloat(pump3End) || 0, discountPrice: parseFloat(pump3DiscountPrice) || 0, regularPrice: parseFloat(pump3RegularPrice) || 0 },
   ].filter(pump => activePumpNumbers.includes(pump.number));
-  const discountAllocation = distributeDiscountLiters(pumpBases, parseFloat(discountLiters) || 0);
+  const discountAllocation = distributeDiscountLiters(pumpBases, isGnp ? 0 : parseFloat(discountLiters) || 0);
   const pumps = pumpBases.map((pump, index) => ({ ...pump, discountLiters: discountAllocation[index] }));
 
   const calculated = calculateShiftFields(
     pumps,
     parseFloat(voucherLiters) || 0,
-    parseFloat(cardLiters) || 0,
-    parseFloat(kaspiQR) || 0,
+    isGnp ? 0 : parseFloat(cardLiters) || 0,
+    isGnp ? 0 : parseFloat(kaspiQR) || 0,
     parseFloat(kaspiTransfer) || 0,
     parseFloat(halykQR) || 0,
     parseFloat(halykTransfer) || 0
@@ -379,7 +380,7 @@ export function ShiftForm() {
   })();
 
   // Превью зарплаты за смену (бэк пересчитает при сохранении).
-  const baseSalaryPreview = salaryRateFor(settings, shiftType);
+  const baseSalaryPreview = hourlySalaryFor(settings, startDate, startTime, endDate, endTime);
   const bonusPreview = bonusForLiters(settings, calculated.totalLiters);
 
   const validate = () => {
@@ -426,9 +427,9 @@ export function ShiftForm() {
       startDate, startTime, endDate, endTime,
       pumps: pumpReadings,
       voucherLiters: parseFloat(voucherLiters) || 0,
-      cardLiters: parseFloat(cardLiters) || 0,
-      discountLiters: parseFloat(discountLiters) || 0,
-      kaspiQR: parseFloat(kaspiQR) || 0,
+      cardLiters: isGnp ? 0 : parseFloat(cardLiters) || 0,
+      discountLiters: isGnp ? 0 : parseFloat(discountLiters) || 0,
+      kaspiQR: isGnp ? 0 : parseFloat(kaspiQR) || 0,
       kaspiTransfer: parseFloat(kaspiTransfer) || 0,
       halykQR: parseFloat(halykQR) || 0,
       halykTransfer: parseFloat(halykTransfer) || 0,
@@ -749,10 +750,10 @@ export function ShiftForm() {
               {/* Талоны (литр) — ввод */}
               {cashRowInput('voucherLiters', 'Талоны (литр)', voucherLiters, setVoucherLiters, 'л')}
               {/* Товарная карта (литр) — ввод */}
-              {cashRowInput('cardLiters', 'Товарная карта (литр)', cardLiters, setCardLiters, 'л')}
+              {!isGnp && cashRowInput('cardLiters', 'Товарная карта (литр)', cardLiters, setCardLiters, 'л')}
 
               {/* Общие скидочные литры — распределяются по колонкам для расчёта. */}
-              {cashRowInput('discountLiters', 'Дисконтная карта (литр)', discountLiters, setDiscountLiters, 'л')}
+              {!isGnp && cashRowInput('discountLiters', 'Дисконтная карта (литр)', discountLiters, setDiscountLiters, 'л')}
               <div className="flex justify-end border-b border-[#edf0f5] pb-1.5 font-mono text-slate-400" style={{ fontSize: '11px' }}>
                 {formatCurrency(calculated.discountAmount)}
               </div>
@@ -772,7 +773,7 @@ export function ShiftForm() {
               </div>
 
               {/* Kaspi QR / перевод — ввод */}
-              {cashRowInput('kaspiQR', 'Kaspi QR', kaspiQR, setKaspiQR, '₸')}
+              {!isGnp && cashRowInput('kaspiQR', 'Kaspi QR', kaspiQR, setKaspiQR, '₸')}
               {cashRowInput('kaspiTransfer', 'Kaspi перевод', kaspiTransfer, setKaspiTransfer, '₸')}
               {cashRowInput('halykQR', 'Halyk QR', halykQR, setHalykQR, '₸')}
               {cashRowInput('halykTransfer', 'Halyk перевод', halykTransfer, setHalykTransfer, '₸')}
@@ -805,7 +806,7 @@ export function ShiftForm() {
           <div className={sectionBodyClass}>
             <div className="space-y-1 max-w-md">
               <div className="flex justify-between items-center py-1.5 border-b border-[#edf0f5]">
-                <span className="text-slate-500" style={{ fontSize: '12px' }}>Ставка ({SHIFT_TYPE_LABELS[shiftType]})</span>
+                <span className="text-slate-500" style={{ fontSize: '12px' }}>Оплата за часы</span>
                 <span className="font-mono text-slate-700" style={{ fontSize: '13px' }}>{formatCurrency(baseSalaryPreview)}</span>
               </div>
               <div className="flex justify-between items-center py-1.5 border-b border-[#edf0f5]">

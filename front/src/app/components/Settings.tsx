@@ -109,17 +109,15 @@ export function Settings() {
         </div>
       ) : (
         <>
-          {/* Ставки за смену */}
-          <div className={cardClass}>
-            <div className={headerClass}>
-              <span className="text-slate-700" style={{ fontSize: '13px', fontWeight: 600 }}>Ставки за смену (₸)</span>
-            </div>
-            <div className={`${bodyClass} space-y-2.5`}>
-              {rateField('rateFull', 'Сутки', settings.rateFull, v => patch({ rateFull: num(v) }))}
-              {rateField('rateDay', 'День', settings.rateDay, v => patch({ rateDay: num(v) }))}
-              {rateField('rateNight', 'Ночь', settings.rateNight, v => patch({ rateNight: num(v) }))}
-            </div>
-          </div>
+           {/* Почасовая оплата */}
+           <div className={cardClass}>
+             <div className={headerClass}>
+               <span className="text-slate-700" style={{ fontSize: '13px', fontWeight: 600 }}>Оплата труда (₸)</span>
+             </div>
+             <div className={`${bodyClass} space-y-2.5`}>
+               {rateField('hourlyRate', 'Оплата за час', settings.hourlyRate, v => patch({ hourlyRate: num(v) }))}
+             </div>
+           </div>
 
            {/* Цены по колонкам */}
           <div className={cardClass}>

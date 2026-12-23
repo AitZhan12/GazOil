@@ -8,6 +8,7 @@ public record SettingsDto(
         BigDecimal rateFull,               // ставка за смену «сутки»
         BigDecimal rateDay,                // ставка за смену «день»
         BigDecimal rateNight,              // ставка за смену «ночь»
+        BigDecimal hourlyRate,             // оплата за час
         BigDecimal defaultDiscountPrice,   // льготная цена по умолчанию
         BigDecimal defaultBasePrice,       // основная цена по умолчанию
         BigDecimal initialStockLiters,        // начальный остаток газа в резервуаре

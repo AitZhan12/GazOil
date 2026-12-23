@@ -111,6 +111,7 @@ export interface AppSettings {
   rateFull: number;
   rateDay: number;
   rateNight: number;
+  hourlyRate: number;
   defaultDiscountPrice: number;
   defaultBasePrice: number;
   initialStockLiters: number;   // начальный остаток газа в резервуаре
