@@ -37,7 +37,9 @@ public class OperatorService {
         op.setStation(auth.currentStation());
         op.setFullName(dto.name());
         op.setActive(true);
-        op.setHourlyRate(nz(dto.hourlyRate()));
+        if ("ГНП".equals(auth.currentStation().getName())) {
+            op.setHourlyRate(nz(dto.hourlyRate()));
+        }
         return mapper.toDto(operators.save(op));
     }
 
@@ -47,7 +49,9 @@ public class OperatorService {
                 .orElseThrow(() -> new NotFoundException("Оператор не найден: " + id));
         op.setFullName(dto.name());
         op.setActive(dto.active());
-        op.setHourlyRate(nz(dto.hourlyRate()));
+        if ("ГНП".equals(auth.currentStation().getName())) {
+            op.setHourlyRate(nz(dto.hourlyRate()));
+        }
         return mapper.toDto(operators.save(op));
     }
 

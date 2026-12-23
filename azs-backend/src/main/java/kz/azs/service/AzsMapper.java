@@ -81,7 +81,9 @@ public class AzsMapper {
         OffsetDateTime start = shift.getStartedAt();
         OffsetDateTime end = shift.getEndedAt();
 
-        BigDecimal baseSalary = salary.salaryFor(shift.getOperator().getHourlyRate(), start, end);
+        BigDecimal baseSalary = "ГНП".equals(shift.getStation().getName())
+                ? salary.salaryFor(shift.getOperator().getHourlyRate(), start, end)
+                : salary.rateFor(config, shift.getShiftType());
         BigDecimal bonus = salary.bonusFor(config, t.totalLiters());
 
         return new ShiftDto(

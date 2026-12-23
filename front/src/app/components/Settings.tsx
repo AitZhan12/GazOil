@@ -10,8 +10,9 @@ import { getCurrentUser } from '../lib/auth';
 export function Settings() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [fuelPrice, setFuelPrice] = useState<FuelPrice[] | null>(null);
-  const activePumpNumbers = getCurrentUser().activePumpNumbers;
-  const isGnp = getCurrentUser().stationName === 'ГНП';
+  const currentUser = getCurrentUser();
+  const activePumpNumbers = currentUser.activePumpNumbers;
+  const isGnp = currentUser.stationName === 'ГНП';
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -108,8 +109,21 @@ export function Settings() {
         <div className="bg-white border border-[#d1d9e6] rounded-lg p-12 text-center text-slate-400" style={{ fontSize: '14px' }}>
           Загрузка настроек…
         </div>
-      ) : (
-        <>
+       ) : (
+         <>
+           {!isGnp && (
+             <div className={cardClass}>
+               <div className={headerClass}>
+                 <span className="text-slate-700" style={{ fontSize: '13px', fontWeight: 600 }}>Ставки за смену (₸)</span>
+               </div>
+               <div className={`${bodyClass} space-y-2.5`}>
+                 {rateField('rateFull', 'Сутки', settings.rateFull, v => patch({ rateFull: num(v) }))}
+                 {rateField('rateDay', 'День', settings.rateDay, v => patch({ rateDay: num(v) }))}
+                 {rateField('rateNight', 'Ночь', settings.rateNight, v => patch({ rateNight: num(v) }))}
+               </div>
+             </div>
+           )}
+
            {/* Цены по колонкам */}
           <div className={cardClass}>
             <div className={headerClass}>

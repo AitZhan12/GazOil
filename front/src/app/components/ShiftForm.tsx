@@ -6,7 +6,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { getOperators, getShifts, getShiftById, addShift, updateShift, getSettings, getFuelPrice, getDeliveries, getTankResets, getCurrentShiftHandoff, parseShiftDocument } from '../lib/storage';
-import { calculateShiftFields, distributeDiscountLiters, formatCurrency, formatLiters, formatNumber, hourlySalaryFor, bonusForLiters } from '../lib/calculations';
+import { calculateShiftFields, distributeDiscountLiters, formatCurrency, formatLiters, formatNumber, hourlySalaryFor, salaryRateFor, bonusForLiters } from '../lib/calculations';
 import { getLastPumpReadings } from '../lib/shift-helpers';
 import { getCurrentUser } from '../lib/auth';
 import { balanceAroundShift } from '../lib/inventory';
@@ -381,7 +381,9 @@ export function ShiftForm() {
 
   // Превью зарплаты за смену (бэк пересчитает при сохранении).
   const selectedOperator = operators.find(operator => operator.id === operatorId);
-  const baseSalaryPreview = hourlySalaryFor(selectedOperator?.hourlyRate ?? 0, startDate, startTime, endDate, endTime);
+  const baseSalaryPreview = isGnp
+    ? hourlySalaryFor(selectedOperator?.hourlyRate ?? 0, startDate, startTime, endDate, endTime)
+    : salaryRateFor(settings, shiftType);
   const bonusPreview = bonusForLiters(settings, calculated.totalLiters);
 
   const validate = () => {

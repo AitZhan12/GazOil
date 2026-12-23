@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { getOperators, getShifts, createOperator, updateOperator } from '../lib/storage';
 import { Operator, Shift } from '../types';
 import { formatLiters } from '../lib/calculations';
+import { getCurrentUser } from '../lib/auth';
 
 export function Operators() {
   const [operators, setOperators] = useState<Operator[]>([]);
@@ -18,6 +19,7 @@ export function Operators() {
 
   const [formName, setFormName] = useState('');
   const [formHourlyRate, setFormHourlyRate] = useState('0');
+  const isGnp = getCurrentUser().stationName === 'ГНП';
 
   useEffect(() => {
     let cancelled = false;
@@ -130,7 +132,7 @@ export function Operators() {
             <tr className="bg-[#f8fafc] border-b border-[#d1d9e6]">
               <th className="px-4 py-2.5 text-left text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>ФИО</th>
               <th className="px-4 py-2.5 text-center text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Статус</th>
-              <th className="px-4 py-2.5 text-right text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Оплата за час</th>
+              {isGnp && <th className="px-4 py-2.5 text-right text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Оплата за час</th>}
               <th className="px-4 py-2.5 text-right text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Долг по кассе</th>
               <th className="px-4 py-2.5 text-right text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Долг талонов</th>
               <th className="px-4 py-2.5 text-right text-slate-500" style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Действия</th>
@@ -150,9 +152,11 @@ export function Operators() {
                     {operator.active ? 'Активен' : 'Неактивен'}
                   </span>
                 </td>
-                <td className="px-4 py-2.5 text-right font-mono text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '13px' }}>
-                  {formatCurrency(operator.hourlyRate ?? 0)}
-                </td>
+                {isGnp && (
+                  <td className="px-4 py-2.5 text-right font-mono text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '13px' }}>
+                    {formatCurrency(operator.hourlyRate ?? 0)}
+                  </td>
+                )}
                 <td className={`px-4 py-2.5 text-right font-mono border-r border-[#edf0f5] ${cashDebt(operator.id) > 0 ? 'bg-red-50 text-red-700 font-semibold' : 'text-slate-500'}`} style={{ fontSize: '13px' }}>
                   {formatCurrency(cashDebt(operator.id))}
                 </td>
@@ -196,11 +200,13 @@ export function Operators() {
                 placeholder="Иванов Иван Иванович"
                 className="mt-1 h-8 border-[#d1d9e6] bg-[#f8fafc]" style={{ fontSize: '13px' }} />
             </div>
-            <div>
-              <Label htmlFor="hourlyRate" className="text-slate-600" style={{ fontSize: '12px' }}>Оплата за час (₸)</Label>
-              <Input id="hourlyRate" type="number" min="0" step="0.01" value={formHourlyRate} onChange={e => setFormHourlyRate(e.target.value)}
-                className="mt-1 h-8 border-[#d1d9e6] bg-[#f8fafc]" style={{ fontSize: '13px' }} />
-            </div>
+            {isGnp && (
+              <div>
+                <Label htmlFor="hourlyRate" className="text-slate-600" style={{ fontSize: '12px' }}>Оплата за час (₸)</Label>
+                <Input id="hourlyRate" type="number" min="0" step="0.01" value={formHourlyRate} onChange={e => setFormHourlyRate(e.target.value)}
+                  className="mt-1 h-8 border-[#d1d9e6] bg-[#f8fafc]" style={{ fontSize: '13px' }} />
+              </div>
+            )}
             <p className="text-slate-400" style={{ fontSize: '11px' }}>
               Зарплата смены рассчитывается по фактическим часам и ставке этого оператора.
             </p>
