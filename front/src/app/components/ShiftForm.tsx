@@ -5,7 +5,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { getOperators, getShifts, getShiftById, addShift, updateShift, getSettings, getFuelPrice, getDeliveries, getTankResets, getCurrentShiftHandoff, parseShiftDocument } from '../lib/storage';
+import { getOperators, getShifts, getShiftById, addShift, updateShift, getSettings, getFuelPrice, getDeliveries, getTankResets, getCurrentShiftHandoff, createShiftHandoff, parseShiftDocument } from '../lib/storage';
 import { calculateShiftFields, distributeDiscountLiters, formatCurrency, formatLiters, formatNumber, hourlySalaryFor, salaryRateFor, bonusForLiters } from '../lib/calculations';
 import { getLastPumpReadings } from '../lib/shift-helpers';
 import { getCurrentUser } from '../lib/auth';
@@ -330,7 +330,7 @@ export function ShiftForm() {
 
   const calculated = calculateShiftFields(
     pumps,
-    parseFloat(voucherLiters) || 0,
+    isGnp ? 0 : parseFloat(voucherLiters) || 0,
     isGnp ? 0 : parseFloat(cardLiters) || 0,
     isGnp ? 0 : parseFloat(kaspiQR) || 0,
     parseFloat(kaspiTransfer) || 0,
@@ -429,7 +429,7 @@ export function ShiftForm() {
       cashCollected: isEditing ? (allShifts.find(s => s.id === id)?.cashCollected ?? false) : false,
       startDate, startTime, endDate, endTime,
       pumps: pumpReadings,
-      voucherLiters: parseFloat(voucherLiters) || 0,
+      voucherLiters: isGnp ? 0 : parseFloat(voucherLiters) || 0,
       cardLiters: isGnp ? 0 : parseFloat(cardLiters) || 0,
       discountLiters: isGnp ? 0 : parseFloat(discountLiters) || 0,
       kaspiQR: isGnp ? 0 : parseFloat(kaspiQR) || 0,
@@ -445,8 +445,12 @@ export function ShiftForm() {
     };
     setSaving(true);
     try {
-      if (isEditing && id) await updateShift(id, shift);
-      else await addShift(shift);
+      let savedShift: Shift;
+      if (isEditing && id) savedShift = await updateShift(id, shift);
+      else savedShift = await addShift(shift);
+      if (!isEditing && isOperator && receivedById) {
+        await createShiftHandoff(savedShift.id, receivedById);
+      }
       navigate('/journal');
     } catch (err) {
       setErrors({ submit: err instanceof Error ? err.message : 'Не удалось сохранить смену' });
@@ -545,14 +549,14 @@ export function ShiftForm() {
               </div>
 
               <div>
-                <Label htmlFor="receivedBy" className="text-slate-600" style={{ fontSize: '12px' }}>Принял смену</Label>
+                <Label htmlFor="receivedBy" className="text-slate-600" style={{ fontSize: '12px' }}>{isOperator ? 'Передаю смену' : 'Принял смену'}</Label>
                 <Select value={receivedById || 'none'} onValueChange={v => setReceivedById(v === 'none' ? '' : v)}>
                   <SelectTrigger id="receivedBy" className="h-8 border-[#d1d9e6] bg-[#f8fafc] mt-1" style={{ fontSize: '13px' }}>
                     <SelectValue placeholder="Не указано" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none" style={{ fontSize: '13px' }}>Не указано</SelectItem>
-                    {operators.map(op => (
+                     {operators.filter(op => !isOperator || op.id !== currentUser.operatorId).map(op => (
                       <SelectItem key={op.id} value={op.id} style={{ fontSize: '13px' }}>{op.name}</SelectItem>
                     ))}
                   </SelectContent>
@@ -751,7 +755,7 @@ export function ShiftForm() {
           <div className={sectionBodyClass}>
             <div className="space-y-0.5">
               {/* Талоны (литр) — ввод */}
-              {cashRowInput('voucherLiters', 'Талоны (литр)', voucherLiters, setVoucherLiters, 'л')}
+               {!isGnp && cashRowInput('voucherLiters', 'Талоны (литр)', voucherLiters, setVoucherLiters, 'л')}
               {/* Товарная карта (литр) — ввод */}
               {!isGnp && cashRowInput('cardLiters', 'Товарная карта (литр)', cardLiters, setCardLiters, 'л')}
 

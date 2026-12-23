@@ -11,7 +11,8 @@ import { Operator, Shift, ShiftHandoff, SHIFT_TYPE_LABELS } from '../types';
 import { getCurrentUser } from '../lib/auth';
 
 export function ShiftJournal() {
-  const isAdmin = getCurrentUser().role !== 'OPERATOR';
+  const currentUser = getCurrentUser();
+  const isAdmin = currentUser.role !== 'OPERATOR';
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -37,7 +38,9 @@ export function ShiftJournal() {
       .then(([ops, shs, currentHandoff]) => {
         if (cancelled) return;
         setOperators(ops);
-        setShifts(shs);
+        setShifts(currentUser.role === 'OPERATOR'
+          ? shs.filter(shift => shift.operatorId === currentUser.operatorId)
+          : shs);
         setHandoff(currentHandoff);
       })
       .catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : 'Ошибка загрузки'); })
