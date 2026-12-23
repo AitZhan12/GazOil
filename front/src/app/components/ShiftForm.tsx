@@ -380,7 +380,8 @@ export function ShiftForm() {
   })();
 
   // Превью зарплаты за смену (бэк пересчитает при сохранении).
-  const baseSalaryPreview = hourlySalaryFor(settings, startDate, startTime, endDate, endTime);
+  const selectedOperator = operators.find(operator => operator.id === operatorId);
+  const baseSalaryPreview = hourlySalaryFor(selectedOperator?.hourlyRate ?? 0, startDate, startTime, endDate, endTime);
   const bonusPreview = bonusForLiters(settings, calculated.totalLiters);
 
   const validate = () => {

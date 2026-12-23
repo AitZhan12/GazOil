@@ -7,6 +7,7 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.OffsetDateTime;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "operator")
@@ -25,6 +26,9 @@ public class Operator {
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
+
+    @Column(name = "hourly_rate", nullable = false, precision = 12, scale = 2)
+    private BigDecimal hourlyRate = BigDecimal.ZERO;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

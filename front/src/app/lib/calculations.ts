@@ -85,17 +85,17 @@ export function salaryRateFor(settings: AppSettings | null, type: ShiftType): nu
 
 // Оплата за фактическое количество часов между началом и концом смены.
 export function hourlySalaryFor(
-  settings: AppSettings | null,
+  hourlyRate: number,
   startDate: string,
   startTime: string,
   endDate: string,
   endTime: string,
 ): number {
-  if (!settings || !startDate || !startTime || !endDate || !endTime) return 0;
+  if (!startDate || !startTime || !endDate || !endTime) return 0;
   const start = new Date(`${startDate}T${startTime}`).getTime();
   const end = new Date(`${endDate}T${endTime}`).getTime();
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
-  return Math.round(settings.hourlyRate * ((end - start) / 3600000) * 100) / 100;
+  return Math.round(hourlyRate * ((end - start) / 3600000) * 100) / 100;
 }
 
 // Бонус за объём: высшая ступень, чью планку перешагнул объём (ниже минимума — 0).

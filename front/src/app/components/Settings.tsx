@@ -11,6 +11,7 @@ export function Settings() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [fuelPrice, setFuelPrice] = useState<FuelPrice[] | null>(null);
   const activePumpNumbers = getCurrentUser().activePumpNumbers;
+  const isGnp = getCurrentUser().stationName === 'ГНП';
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -109,16 +110,6 @@ export function Settings() {
         </div>
       ) : (
         <>
-           {/* Почасовая оплата */}
-           <div className={cardClass}>
-             <div className={headerClass}>
-               <span className="text-slate-700" style={{ fontSize: '13px', fontWeight: 600 }}>Оплата труда (₸)</span>
-             </div>
-             <div className={`${bodyClass} space-y-2.5`}>
-               {rateField('hourlyRate', 'Оплата за час', settings.hourlyRate, v => patch({ hourlyRate: num(v) }))}
-             </div>
-           </div>
-
            {/* Цены по колонкам */}
           <div className={cardClass}>
             <div className={headerClass}>
@@ -128,7 +119,7 @@ export function Settings() {
                {fuelPrice.filter(price => activePumpNumbers.includes(price.pumpNumber)).map(price => (
                  <div key={price.pumpNumber} className="rounded-md border border-[#edf0f5] p-3 space-y-2">
                    <div className="text-slate-700" style={{ fontSize: '12px', fontWeight: 600 }}>Колонка {price.pumpNumber}</div>
-                   {rateField(`discountPrice-${price.pumpNumber}`, 'Дисконтная', price.discountPrice, v => patchPrice(price.pumpNumber, { discountPrice: num(v) }))}
+                    {!isGnp && rateField(`discountPrice-${price.pumpNumber}`, 'Дисконтная', price.discountPrice, v => patchPrice(price.pumpNumber, { discountPrice: num(v) }))}
                    {rateField(`basePrice-${price.pumpNumber}`, 'Основная', price.basePrice, v => patchPrice(price.pumpNumber, { basePrice: num(v) }))}
                  </div>
                ))}

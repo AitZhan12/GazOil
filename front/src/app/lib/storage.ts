@@ -57,10 +57,10 @@ export function getOperators(): Promise<Operator[]> {
   return http<Operator[]>('/operators');
 }
 
-export function createOperator(input: { name: string }): Promise<Operator> {
+export function createOperator(input: { name: string; hourlyRate: number }): Promise<Operator> {
   return http<Operator>('/operators', {
     method: 'POST',
-    body: JSON.stringify({ name: input.name }),
+    body: JSON.stringify({ name: input.name, hourlyRate: input.hourlyRate }),
   });
 }
 
@@ -70,6 +70,7 @@ export function updateOperator(id: string, operator: Operator): Promise<Operator
     body: JSON.stringify({
       name: operator.name,
       active: operator.active,
+      hourlyRate: operator.hourlyRate,
     }),
   });
 }

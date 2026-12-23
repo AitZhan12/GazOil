@@ -2,6 +2,7 @@ export interface Operator {
   id: string;
   name: string;
   active: boolean;
+  hourlyRate: number;
 }
 
 export interface StationInfo {

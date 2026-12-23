@@ -28,11 +28,11 @@ public class SalaryCalculator {
     }
 
     /** Оплата за фактическую длительность смены по почасовой ставке. */
-    public BigDecimal salaryFor(SalaryConfig config, OffsetDateTime startedAt, OffsetDateTime endedAt) {
+    public BigDecimal salaryFor(BigDecimal hourlyRate, OffsetDateTime startedAt, OffsetDateTime endedAt) {
         if (startedAt == null || endedAt == null || !endedAt.isAfter(startedAt)) return BigDecimal.ZERO.setScale(2);
         BigDecimal hours = BigDecimal.valueOf(Duration.between(startedAt, endedAt).toSeconds())
                 .divide(BigDecimal.valueOf(3600), 8, RoundingMode.HALF_UP);
-        return scale2(nz(config.getHourlyRate()).multiply(hours));
+        return scale2(nz(hourlyRate).multiply(hours));
     }
 
     /**

@@ -34,7 +34,8 @@ public class AzsMapper {
         return new OperatorDto(
                 String.valueOf(op.getId()),
                 op.getFullName(),
-                op.isActive()
+                op.isActive(),
+                op.getHourlyRate()
         );
     }
 
@@ -80,7 +81,7 @@ public class AzsMapper {
         OffsetDateTime start = shift.getStartedAt();
         OffsetDateTime end = shift.getEndedAt();
 
-        BigDecimal baseSalary = salary.salaryFor(config, start, end);
+        BigDecimal baseSalary = salary.salaryFor(shift.getOperator().getHourlyRate(), start, end);
         BigDecimal bonus = salary.bonusFor(config, t.totalLiters());
 
         return new ShiftDto(
