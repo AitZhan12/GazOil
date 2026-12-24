@@ -63,10 +63,6 @@ public class ShiftHandoffService {
         Operator target = operators.findByIdAndStationId(targetId, station.getId())
                 .filter(Operator::isActive)
                 .orElseThrow(() -> new NotFoundException("Оператор не найден или отключён"));
-        if (target.getId().equals(sender.getId())) {
-            throw new IllegalArgumentException("Нельзя передать смену самому себе");
-        }
-
         ShiftHandoff handoff = new ShiftHandoff();
         handoff.setStation(station);
         handoff.setFromOperator(sender);

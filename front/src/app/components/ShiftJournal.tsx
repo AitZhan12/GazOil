@@ -165,7 +165,7 @@ export function ShiftJournal() {
   const openHandoff = () => {
     if (!lastShift) return;
     setHandoffShift(lastShift);
-    setHandoffTarget(operators.find(op => op.active && op.id !== getCurrentUser().operatorId)?.id ?? '');
+    setHandoffTarget(currentUser.operatorId ?? '');
   };
 
   const confirmHandoff = async () => {
@@ -501,7 +501,7 @@ export function ShiftJournal() {
             <Select value={handoffTarget} onValueChange={setHandoffTarget}>
               <SelectTrigger id="handoff-target" className="mt-1 h-8 border-[#d1d9e6] bg-[#f8fafc]" style={{ fontSize: '13px' }}><SelectValue placeholder="Выберите оператора" /></SelectTrigger>
               <SelectContent>
-                {operators.filter(op => op.active && op.id !== getCurrentUser().operatorId).map(op => <SelectItem key={op.id} value={op.id} style={{ fontSize: '13px' }}>{op.name}</SelectItem>)}
+                {operators.filter(op => op.active).map(op => <SelectItem key={op.id} value={op.id} style={{ fontSize: '13px' }}>{op.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

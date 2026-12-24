@@ -556,7 +556,7 @@ export function ShiftForm() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none" style={{ fontSize: '13px' }}>Не указано</SelectItem>
-                     {operators.filter(op => !isOperator || op.id !== currentUser.operatorId).map(op => (
+                     {operators.map(op => (
                       <SelectItem key={op.id} value={op.id} style={{ fontSize: '13px' }}>{op.name}</SelectItem>
                     ))}
                   </SelectContent>
