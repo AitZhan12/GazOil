@@ -273,16 +273,18 @@ export function ShiftForm() {
               : 'Смена ещё не передана оператору');
           }
           const today = new Date().toISOString().split('T')[0];
-          const lastShiftDate = shs.reduce<string | null>((latest, shift) => {
-            return !latest || shift.startDate > latest ? shift.startDate : latest;
-          }, null);
-          const nextStartDate = lastShiftDate ? addDaysIso(lastShiftDate, 1) : today;
+          const previousShift = [...shs]
+            .sort((a, b) => `${b.endDate} ${b.endTime}`.localeCompare(`${a.endDate} ${a.endTime}`))[0];
+          const nextStartDate = previousShift?.endDate || today;
+          const nextStartTime = previousShift?.endTime || '';
           setStartDate(nextStartDate);
           setStartDateText(isoToRu(nextStartDate));
+          setStartTime(nextStartTime);
           // Тип по умолчанию — «сутки», значит конец по умолчанию на след. день.
           const endIso = endDateForType('full', nextStartDate);
           setEndDate(endIso);
           setEndDateText(isoToRu(endIso));
+          setEndTime(nextStartTime);
           // Цены 107/112 для новой смены — из общих настроек (снапшот сделает бэк).
           const prices = await getFuelPrice();
           if (cancelled) return;
@@ -575,6 +577,7 @@ export function ShiftForm() {
                         const endIso = endDateForType(shiftType, iso);
                         setEndDate(endIso);
                         setEndDateText(isoToRu(endIso));
+                        if (shiftType === 'full' && startTime) setEndTime(startTime);
                       }
                     }} />
                 </div>
@@ -597,6 +600,7 @@ export function ShiftForm() {
                     const iso = endDateForType(t, startDate);
                     setEndDate(iso);
                     setEndDateText(isoToRu(iso));
+                    if (t === 'full' && startTime) setEndTime(startTime);
                   }
                 }}>
                   <SelectTrigger id="shiftType" className="h-8 border-[#d1d9e6] bg-[#f8fafc] mt-1" style={{ fontSize: '13px' }}>
