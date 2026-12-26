@@ -43,16 +43,23 @@ public class ShiftHandoffService {
     }
 
     public ShiftHandoffDto create(CreateShiftHandoffRequest request) {
-        Operator sender = auth.currentOperatorUser().getOperator();
         Station station = auth.currentStation();
         if (handoffs.existsByStationIdAndStatus(station.getId(), ShiftHandoff.WAITING)) {
             throw new IllegalArgumentException("Смена уже передана другому оператору");
         }
 
         long shiftId = parseId(request.previousShiftId(), "Смена");
-        Shift previous = shifts.findWithDetailsByIdAndStationIdAndOperatorId(
-                        shiftId, station.getId(), sender.getId())
-                .orElseThrow(() -> new NotFoundException("Предыдущая смена не найдена"));
+        Shift previous;
+        if (auth.isAdmin()) {
+            previous = shifts.findWithDetailsByIdAndStationId(shiftId, station.getId())
+                    .orElseThrow(() -> new NotFoundException("Предыдущая смена не найдена"));
+        } else {
+            Operator currentOperator = auth.currentOperatorUser().getOperator();
+            previous = shifts.findWithDetailsByIdAndStationIdAndOperatorId(
+                            shiftId, station.getId(), currentOperator.getId())
+                    .orElseThrow(() -> new NotFoundException("Предыдущая смена не найдена"));
+        }
+        Operator sender = previous.getOperator();
         Shift latest = shifts.findFirstByStationIdOrderByStartedAtDesc(station.getId())
                 .orElseThrow(() -> new NotFoundException("На станции нет смен"));
         if (!latest.getId().equals(previous.getId())) {

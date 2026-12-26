@@ -160,12 +160,18 @@ export function ShiftJournal() {
     () => [...shifts].sort((a, b) => `${b.startDate} ${b.startTime}`.localeCompare(`${a.startDate} ${a.startTime}`))[0],
     [shifts]
   );
-  const canTransfer = !isAdmin && !!lastShift && lastShift.operatorId === getCurrentUser().operatorId && !handoff;
+  const canTransfer = !!lastShift
+    && (isAdmin || lastShift.operatorId === currentUser.operatorId)
+    && !handoff;
 
   const openHandoff = () => {
     if (!lastShift) return;
     setHandoffShift(lastShift);
-    setHandoffTarget(currentUser.operatorId ?? '');
+    setHandoffTarget(
+      operators.find(op => op.active && op.id !== lastShift.operatorId)?.id
+        ?? operators.find(op => op.active)?.id
+        ?? ''
+    );
   };
 
   const confirmHandoff = async () => {
