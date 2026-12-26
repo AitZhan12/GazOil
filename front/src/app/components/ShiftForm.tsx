@@ -5,7 +5,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { getOperators, getShifts, getShiftById, addShift, updateShift, getSettings, getFuelPrice, getDeliveries, getTankResets, getCurrentShiftHandoff, createShiftHandoff, parseShiftDocument } from '../lib/storage';
+import { getOperators, getShifts, getShiftById, addShift, updateShift, getSettings, getFuelPrice, getDeliveries, getTankResets, getCurrentShiftHandoff, createShiftHandoff, parseShiftDocument, getShiftContinuation } from '../lib/storage';
 import { calculateShiftFields, distributeDiscountLiters, formatCurrency, formatLiters, formatNumber, hourlySalaryFor, salaryRateFor, bonusForLiters } from '../lib/calculations';
 import { getLastPumpReadings } from '../lib/shift-helpers';
 import { getCurrentUser } from '../lib/auth';
@@ -252,7 +252,7 @@ export function ShiftForm() {
 
     async function load() {
       try {
-        const [ops, appSettings, shs, dels, rsts, handoff] = await Promise.all([getOperators(), getSettings(), getShifts(), getDeliveries(), getTankResets(), getCurrentShiftHandoff()]);
+        const [ops, appSettings, shs, dels, rsts, handoff, continuation] = await Promise.all([getOperators(), getSettings(), getShifts(), getDeliveries(), getTankResets(), getCurrentShiftHandoff(), getShiftContinuation()]);
         if (cancelled) return;
         setOperators(ops.filter(op => op.active));
         setSettings(appSettings);
@@ -273,10 +273,10 @@ export function ShiftForm() {
               : 'Смена ещё не передана оператору');
           }
           const today = new Date().toISOString().split('T')[0];
-          const previousShift = [...shs]
-            .sort((a, b) => `${b.endDate} ${b.endTime}`.localeCompare(`${a.endDate} ${a.endTime}`))[0];
-          const nextStartDate = previousShift?.endDate || today;
-          const nextStartTime = previousShift?.endTime || '';
+          // The shift list is operator-scoped; continuation is station-scoped and
+          // contains only the boundary/readings needed to start the next shift.
+          const nextStartDate = continuation.endDate || today;
+          const nextStartTime = continuation.endTime || '';
           setStartDate(nextStartDate);
           setStartDateText(isoToRu(nextStartDate));
           setStartTime(nextStartTime);
@@ -296,7 +296,9 @@ export function ShiftForm() {
            setPump1RegularPrice(String(p1?.basePrice ?? 0));
            setPump2RegularPrice(String(p2?.basePrice ?? 0));
            setPump3RegularPrice(String(p3?.basePrice ?? 0));
-          const lastReadings = await getLastPumpReadings();
+           const lastReadings = continuation.pumps.length > 0
+             ? continuation.pumps
+             : await getLastPumpReadings();
           if (cancelled) return;
            if (lastReadings && lastReadings.length > 0) {
              const ends = activePumpNumbers.map(number => lastReadings.find(reading => reading.pumpNumber === number)?.end ?? 0);

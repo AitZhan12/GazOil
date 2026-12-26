@@ -85,6 +85,12 @@ export interface Shift {
   payout: number;       // итого за смену = ставка + бонус
 }
 
+export interface ShiftContinuation {
+  endDate: string | null;
+  endTime: string | null;
+  pumps: PumpReading[];
+}
+
 export interface WaterRecord {
   id: string;
   operatorId: string;

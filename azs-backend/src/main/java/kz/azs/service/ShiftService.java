@@ -13,6 +13,7 @@ import kz.azs.web.NotFoundException;
 import kz.azs.web.ForbiddenException;
 import kz.azs.web.dto.PumpReadingDto;
 import kz.azs.web.dto.ShiftDto;
+import kz.azs.web.dto.ShiftContinuationDto;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,6 +69,26 @@ public class ShiftService {
     @Transactional(readOnly = true)
     public ShiftDto get(Long id) {
         return mapper.toDto(load(id), settings.requireConfig());
+    }
+
+    @Transactional(readOnly = true)
+    public ShiftContinuationDto continuation() {
+        Shift latest = shifts.findFirstByStationIdOrderByEndedAtDesc(auth.currentStation().getId()).orElse(null);
+        if (latest == null) return new ShiftContinuationDto(null, null, List.of());
+        List<PumpReadingDto> pumps = latest.getReadings().stream()
+                .map(r -> new PumpReadingDto(
+                        r.getPumpNumber(),
+                        r.getReadingEnd(),
+                        r.getReadingEnd(),
+                        BigDecimal.ZERO,
+                        nz(r.getDiscountLiters()),
+                        nz(r.getDiscountPrice()),
+                        nz(r.getBasePrice())))
+                .toList();
+        return new ShiftContinuationDto(
+                latest.getEndedAt().toLocalDate().toString(),
+                latest.getEndedAt().toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+                pumps);
     }
 
     public ShiftDto create(ShiftDto dto) {

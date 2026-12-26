@@ -1,4 +1,4 @@
-import { AppSettings, AuditEvent, FuelPrice, GasDelivery, Operator, Shift, ShiftHandoff, TankReset, WaterRecord } from '../types';
+import { AppSettings, AuditEvent, FuelPrice, GasDelivery, Operator, Shift, ShiftContinuation, ShiftHandoff, TankReset, WaterRecord } from '../types';
 import { getAuthToken, getCurrentUser, logout } from './auth';
 
 // База API бэка (Spring Boot). Можно переопределить через VITE_API_URL.
@@ -79,6 +79,10 @@ export function updateOperator(id: string, operator: Operator): Promise<Operator
 
 export function getShifts(): Promise<Shift[]> {
   return http<Shift[]>('/shifts');
+}
+
+export function getShiftContinuation(): Promise<ShiftContinuation> {
+  return http<ShiftContinuation>('/shifts/continuation');
 }
 
 export function getShiftById(id: string): Promise<Shift | undefined> {

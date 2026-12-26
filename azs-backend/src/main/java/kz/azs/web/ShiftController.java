@@ -22,6 +22,11 @@ public class ShiftController {
         return service.list();
     }
 
+    @GetMapping("/continuation")
+    public kz.azs.web.dto.ShiftContinuationDto continuation() {
+        return service.continuation();
+    }
+
     @GetMapping("/{id}")
     public ShiftDto get(@PathVariable Long id) {
         return service.get(id);

@@ -35,7 +35,11 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
 
     boolean existsByStationId(Long stationId);
 
+    @EntityGraph(attributePaths = {"readings"})
     java.util.Optional<Shift> findFirstByStationIdOrderByStartedAtDesc(Long stationId);
+
+    @EntityGraph(attributePaths = {"readings"})
+    java.util.Optional<Shift> findFirstByStationIdOrderByEndedAtDesc(Long stationId);
 
     /**
      * Смены, чей интервал пересекается с [start, end). Касание встык

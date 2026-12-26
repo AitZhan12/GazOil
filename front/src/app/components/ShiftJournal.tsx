@@ -291,7 +291,7 @@ export function ShiftJournal() {
             <thead>
               <tr className="bg-[#f8fafc] border-b border-[#d1d9e6]">
                 <th className="px-4 py-2.5 text-left text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                  Дата / Время
+                  Начало / Конец
                 </th>
                 <th className="px-4 py-2.5 text-left text-slate-500 border-r border-[#edf0f5]" style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
                   Оператор
@@ -335,12 +335,18 @@ export function ShiftJournal() {
                   `}
                 >
                   <td className="px-4 py-2.5 border-r border-[#edf0f5]">
-                    <span className="font-mono text-slate-900" style={{ fontSize: '13px' }}>
-                      {new Date(shift.startDate).toLocaleDateString('ru-RU')}
-                    </span>
-                    <span className="text-slate-400 ml-2 font-mono" style={{ fontSize: '12px' }}>
-                      {shift.startTime}–{shift.endTime}
-                    </span>
+                    <div className="space-y-0.5 font-mono" style={{ fontSize: '12px' }}>
+                      <div>
+                        <span className="mr-1.5 text-[10px] font-sans uppercase tracking-wide text-slate-400">Начало</span>
+                        <span className="text-slate-900">{shift.startDate.split('-').reverse().join('.')}</span>
+                        <span className="ml-1.5 text-slate-500">{shift.startTime}</span>
+                      </div>
+                      <div>
+                        <span className="mr-1.5 text-[10px] font-sans uppercase tracking-wide text-slate-400">Конец</span>
+                        <span className="text-slate-900">{shift.endDate.split('-').reverse().join('.')}</span>
+                        <span className="ml-1.5 text-slate-500">{shift.endTime}</span>
+                      </div>
+                    </div>
                     {shift.shiftType && (
                       <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-600" style={{ fontSize: '10px', fontWeight: 600 }}>
                         {SHIFT_TYPE_LABELS[shift.shiftType]}
